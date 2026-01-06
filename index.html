@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>@kenziiofficial_</title>
+    <style>
+        body {
+            background-color: black;
+            color: white;
+            font-family: 'Courier New', monospace;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            box-sizing: border-box;
+        }
+
+        .fixed-text {
+            font-size: 2rem;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .window-dots {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 10px;
+        }
+
+        .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin: 0 4px;
+        }
+
+        .red { background-color: #ff5f57; }
+        .yellow { background-color: #ffbd2e; }
+        .green { background-color: #28ca42; }
+
+        .input-container {
+            width: 100%;
+            max-width: 600px;
+            margin-bottom: 20px;
+        }
+
+        #link-input {
+            width: 100%;
+            padding: 10px;
+            background-color: #333;
+            border: 1px solid #555;
+            color: white;
+            font-family: 'Courier New', monospace;
+            font-size: 1rem;
+            box-sizing: border-box;
+        }
+
+        #link-input::placeholder {
+            color: #aaa;
+        }
+
+        .output-container {
+            width: 100%;
+            max-width: 600px;
+            height: 60vh;
+            overflow-y: auto;
+            background-color: #111;
+            border: 1px solid #555;
+            padding: 10px;
+            box-sizing: border-box;
+            position: relative;
+        }
+
+        #output {
+            white-space: pre-wrap;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9rem;
+            line-height: 1.4;
+        }
+
+        .cursor {
+            display: inline-block;
+            width: 8px;
+            height: 1.2em;
+            background-color: white;
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0; }
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 10px;
+            }
+            .fixed-text {
+                font-size: 1.5rem;
+            }
+            .output-container {
+                height: 70vh;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="fixed-text">@kenziiofficial_</div>
+    <div class="window-dots">
+        <div class="dot red"></div>
+        <div class="dot yellow"></div>
+        <div class="dot green"></div>
+    </div>
+    <div class="input-container">
+        <input type="text" id="link-input" placeholder="paste link:">
+    </div>
+    <div class="output-container">
+        <div id="output"></div>
+    </div>
+
+    <script>
+        const input = document.getElementById('link-input');
+        const output = document.getElementById('output');
+        const outputContainer = document.querySelector('.output-container');
+        let typingTimeout;
+        let currentLine = '';
+        let lineIndex = 0;
+        let pastedText = '';
+        let linesGenerated = 0;
+        const maxLines = 100;
+
+        // Fake code lines pool
+        const codeLines = [
+            'function initialize() {',
+            '    const data = fetchData();',
+            '    process(data);',
+            '}',
+            '',
+            'class Processor {',
+            '    constructor() {',
+            '        this.value = 0;',
+            '    }',
+            '}',
+            '',
+            '// Main execution',
+            'const app = new Processor();',
+            'app.run();',
+            '',
+            'if (condition) {',
+            '    console.log("Success");',
+            '} else {',
+            '    console.log("Error");',
+            '}',
+            '',
+            'let array = [1, 2, 3];',
+            'array.forEach(item => {',
+            '    console.log(item);',
+            '});',
+            '',
+            '<meta name="description" content="...">',
+            '<title>Page Title</title>',
+            '',
+            'const url = "https://example.com";',
+            'fetch(url).then(response => {',
+            '    return response.json();',
+            '}).then(data => {',
+            '    console.log(data);',
+            '});',
+            '',
+            '/* Comment block */',
+            'var variable = "value";',
+            '',
+            'export default function() {',
+            '    return "Hello";',
+            '}',
+            '',
+            'import { module } from "library";',
+            'module.doSomething();',
+            '',
+            'try {',
+            '    riskyOperation();',
+            '} catch (error) {',
+            '    console.error(error);',
+            '}',
+            '',
+            'const promise = new Promise((resolve, reject) => {',
+            '    setTimeout(() => resolve("Done"), 1000);',
+            '});',
+            '',
+            'let obj = {',
+            '    key: "value",',
+            '    method: function() {',
+            '        return this.key;',
+            '    }',
+            '};',
+            '',
+            '// End of script'
+        ];
+
+        function getRandomLine() {
+            let line = codeLines[Math.floor(Math.random() * codeLines.length)];
+            // Occasionally insert pasted text
+            if (pastedText && Math.random() < 0.1) {
+                if (line.includes('//')) {
+                    line = line.replace('//', `// ${pastedText} `);
+                } else if (line.includes('const ') || line.includes('let ') || line.includes('var ')) {
+                    line = line.replace(/= ".*";/, `= "${pastedText}";`);
+                } else if (line.includes('<meta')) {
+                    line = line.replace('content="..."', `content="${pastedText}"`);
+                } else if (line.includes('url = ')) {
+                    line = line.replace('"https://example.com"', `"${pastedText}"`);
+                }
+            }
+            return line;
+        }
+
+        function typeLine() {
+            if (lineIndex < currentLine.length) {
+                output.textContent += currentLine[lineIndex];
+                lineIndex++;
+                // Faster random delay for typing effect
+                const delay = Math.random() * 30 + 5; // 5-35ms
+                typingTimeout = setTimeout(typeLine, delay);
+            } else {
+                output.textContent += '\n';
+                outputContainer.scrollTop = outputContainer.scrollHeight;
+                linesGenerated++;
+                if (linesGenerated < maxLines) {
+                    // Add cursor briefly
+                    output.innerHTML += '<span class="cursor"></span>';
+                    // Next line after a short pause
+                    setTimeout(() => {
+                        output.querySelector('.cursor').remove();
+                        currentLine = getRandomLine();
+                        lineIndex = 0;
+                        typeLine();
+                    }, Math.random() * 100 + 50); // 50-150ms pause
+                } else {
+                    // Stop after max lines
+                    output.innerHTML += '<span class="cursor"></span>';
+                }
+            }
+        }
+
+        function startGeneration(text) {
+            pastedText = text;
+            output.textContent = '';
+            linesGenerated = 0;
+            currentLine = getRandomLine();
+            lineIndex = 0;
+            typeLine();
+        }
+
+        function stopGeneration() {
+            if (typingTimeout) {
+                clearTimeout(typingTimeout);
+            }
+            output.textContent = '';
+            pastedText = '';
+            linesGenerated = 0;
+        }
+
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                const value = input.value.trim();
+                if (value && value.includes('tiktok.com')) {
+                    stopGeneration();
+                    startGeneration(value);
+                }
+            }
+        });
+
+        input.addEventListener('input', () => {
+            if (input.value.trim() === '') {
+                stopGeneration();
+            }
+        });
+    </script>
+</body>
+</html>
